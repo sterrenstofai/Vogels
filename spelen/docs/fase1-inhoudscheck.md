@@ -449,6 +449,11 @@ Allebei ruim boven 4,5:1. De hub van fosje.com gebruikt al perzik, lavendel, gee
 
 ---
 
+## Besluiten (7 december)
+
+- **Naam:** Fos zoekt het uit.
+- **Plek:** een pad op fosje.com, in de repo `sterrenstofai/fosje`, met een kaart op de hub. Het ritme ("elke dag") wijkt af van de hub ("op zaterdag"), maar het onderwerp past: samen iets leren en uitzoeken. Geen eigen repo nodig.
+
 ## 9. Open vragen voor jou
 
 1. **Waar komt het te staan?** Een pad op fosje.com in de repo `fosje` (mijn advies), of een eigen repo en een eigen Netlify-project, zoals in de briefing? Voor fosje geldt:
