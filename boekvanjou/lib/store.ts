@@ -51,9 +51,12 @@ interface KV {
   list(prefix: string): Promise<string[]>;
   // Schrijft alleen als de sleutel nog niet bestaat; geeft terug of dat gelukt is.
   setNieuw(key: string, data: string): Promise<boolean>;
+  // Leest, laat `fn` de nieuwe inhoud maken en schrijft die weg, zonder dat een gelijktijdige schrijver verloren gaat.
+  werkBij(key: string, fn: (oud: string | null) => string): Promise<void>;
 }
 
 const DIR = path.resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR || '.data');
+let bijwerkRij: Promise<void> = Promise.resolve();
 const schijf: KV = {
   async get(key) { try { return await fs.readFile(path.join(DIR, key)); } catch { return null; } },
   async set(key, data) {
@@ -69,6 +72,10 @@ const schijf: KV = {
     await fs.mkdir(path.dirname(p), { recursive: true });
     try { await fs.writeFile(p, data, { flag: 'wx' }); return true; } catch { return false; }
   },
+  async werkBij(key, fn) {
+    bijwerkRij = bijwerkRij.then(async () => { await schijf.set(key, fn((await schijf.get(key))?.toString('utf8') ?? null)); }, () => {});
+    await bijwerkRij;
+  },
   async list(prefix) {
     const namen = await fs.readdir(path.join(DIR, prefix)).catch(() => [] as string[]);
     return namen.filter((n) => !/\.[a-f0-9]{8}$/.test(n)).map((n) => prefix + n);
@@ -82,7 +89,21 @@ function blobs(): KV {
     async set(key, data) { await (await store()).set(key, typeof data === 'string' ? data : new Uint8Array(data).buffer as ArrayBuffer); },
     async del(key) { await (await store()).delete(key); },
     async setNieuw(key, data) { return (await (await store()).set(key, data, { onlyIfNew: true })).modified; },
-    async list(prefix) { return (await (await store()).list({ prefix })).blobs.map((b) => b.key); },
+    async werkBij(key, fn) {
+      const st = await store();
+      for (let i = 0; i < 6; i++) {
+        const nu = await st.getWithMetadata(key, { type: 'text' });
+        const nieuw = fn(nu?.data ?? null);
+        const { modified } = nu?.etag ? await st.set(key, nieuw, { onlyIfMatch: nu.etag }) : await st.set(key, nieuw, { onlyIfNew: true });
+        if (modified) return;
+        await new Promise((r) => setTimeout(r, 40 + Math.random() * 120)); // een ander was ons voor: opnieuw lezen
+      }
+    },
+    // Een map opvragen kan bij Netlify blijven hangen als er niets in staat; na vier seconden gaan we uit van leeg.
+    async list(prefix) {
+      const werk = (async () => (await (await store()).list({ prefix })).blobs.map((b) => b.key))();
+      return Promise.race([werk, new Promise<string[]>((r) => setTimeout(() => { console.error(`[opslag] map ${prefix} gaf geen antwoord`); r([]); }, 4000))]);
+    },
   };
 }
 
@@ -123,9 +144,11 @@ export async function listOrders(email: string): Promise<Order[]> {
 export const putFile = (id: string, name: string, data: Buffer | Uint8Array) => kv().set(fileKey(id, name), Buffer.from(data));
 export const getFile = (id: string, name: string) => kv().get(fileKey(id, name)).catch(() => null);
 export const deleteFile = (id: string, name: string) => kv().del(fileKey(id, name));
+// Wist alle bestanden van een bestelling. De namen liggen vast, dus de map hoeft niet opgevraagd te worden.
 export async function deleteFiles(id: string) {
   if (!ID.test(id)) return;
-  for (const k of await kv().list(`files/${id}/`)) await kv().del(k);
+  const namen = ['foto.jpg', 'boek.pdf', 'omslag.pdf', 'druk-gelato.pdf', ...Array.from({ length: 40 }, (_, i) => `pagina-${i}.jpg`)];
+  await Promise.all(namen.map((n) => kv().del(fileKey(id, n)).catch(() => {})));
 }
 
 // ---- werk in uitvoering van de beelddienst (opdracht, uitkomst en beeld per plaat) ----
@@ -135,17 +158,11 @@ export const zetJob = (naam: string, data: Buffer | string) => kv().set(jobKey(n
 export const leesJob = (naam: string) => kv().get(jobKey(naam)).catch(() => null);
 export const wisJob = (naam: string) => kv().del(jobKey(naam)).catch(() => {});
 
-// ---- metingen: losse gebeurtenissen per dag, later samengevat tot één telling per dag ----
-const DAG = /^\d{4}-\d{2}-\d{2}$/;
-export type Meting = { stap: string; bron: string; campagne: string };
-export const logMeting = (dag: string, m: Meting) => kv().set(`events/${dag}/${randomBytes(8).toString('hex')}.json`, JSON.stringify(m));
-export async function leesMetingen(dag: string): Promise<Meting[]> {
-  if (!DAG.test(dag)) return [];
-  const keys = await kv().list(`events/${dag}/`);
-  const uit = await Promise.all(keys.map(async (k) => { try { return JSON.parse((await kv().get(k))!.toString('utf8')) as Meting; } catch { return null; } }));
-  return uit.filter((m): m is Meting => !!m);
-}
-export async function wisMetingen(dag: string) { if (DAG.test(dag)) for (const k of await kv().list(`events/${dag}/`)) await kv().del(k); }
+// ---- metingen: één document met tellers per dag ----
+export const werkDocumentBij = (naam: string, fn: (oud: string | null) => string) => {
+  if (!/^stats\/\d{4}-\d{2}-\d{2}$/.test(naam)) throw new Error('ongeldig pad');
+  return kv().werkBij(`${naam}.json`, fn);
+};
 export async function leesDocument<T>(naam: string): Promise<T | null> {
   if (!/^(stats\/\d{4}-\d{2}-\d{2}|instellingen|adslog)$/.test(naam)) throw new Error('ongeldig pad');
   try { const d = await kv().get(`${naam}.json`); return d ? (JSON.parse(d.toString('utf8')) as T) : null; } catch { return null; }

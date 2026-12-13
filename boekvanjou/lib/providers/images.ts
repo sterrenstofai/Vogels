@@ -145,6 +145,7 @@ const gemini: ImageProvider = {
         method: 'POST',
         headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ''}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ jobId }),
+        signal: AbortSignal.timeout(8000),
       });
       if (res.status !== 202 && !res.ok) { await wisJob(`${jobId}.in.json`); throw new Error(`achtergrondfunctie gaf ${res.status}`); }
     } else void voerUit(jobId);

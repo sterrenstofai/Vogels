@@ -1,5 +1,5 @@
 // Tellingen van bezoek en stappen op de site, per dag en per campagne.
-import { leesDocument, leesMetingen, wisMetingen, zetDocument, type Meting } from './store';
+import { leesDocument, werkDocumentBij } from './store';
 
 export const STAPPEN_SITE = ['bezoek', 'verhaal', 'ontwerp'] as const;
 const net = (v: unknown, standaard: string) => (typeof v === 'string' && /^[\w .:\-]{1,60}$/.test(v.trim()) ? v.trim() : standaard);
@@ -11,32 +11,23 @@ export const herkomst = (v: unknown) => {
 export const sleutel = (h: { bron: string; campagne: string }) => h.campagne || h.bron || 'direct';
 
 export type DagTelling = Record<string, { bron: string; bezoek: number; verhaal: number; ontwerp: number }>;
-function tel(ms: Meting[]): DagTelling {
-  const uit: DagTelling = {};
-  for (const m of ms) {
-    if (!(STAPPEN_SITE as readonly string[]).includes(m.stap)) continue;
-    const r = (uit[sleutel(m)] ??= { bron: m.bron, bezoek: 0, verhaal: 0, ontwerp: 0 });
-    r[m.stap as (typeof STAPPEN_SITE)[number]]++;
-  }
-  return uit;
-}
+export type Stap = (typeof STAPPEN_SITE)[number];
 
 export const dagVan = (d: Date) => d.toISOString().slice(0, 10);
 export const laatsteDagen = (n: number) => Array.from({ length: n }, (_, i) => dagVan(new Date(Date.now() - (n - 1 - i) * 864e5)));
 
-// Een afgesloten dag heeft een samenvatting; vandaag tellen we de losse gebeurtenissen.
-export async function tellingVan(dag: string): Promise<DagTelling> {
-  return (await leesDocument<DagTelling>(`stats/${dag}`)) ?? tel(await leesMetingen(dag));
+// Telt één stap bij in de tellers van vandaag.
+export function tel(stap: Stap, h: { bron: string; campagne: string }) {
+  return werkDocumentBij(`stats/${dagVan(new Date())}`, (oud) => {
+    let t: DagTelling = {};
+    try { t = oud ? JSON.parse(oud) : {}; } catch {}
+    const namen = Object.keys(t);
+    // Meer dan 300 verschillende bronnen op één dag is geen echt verkeer; de rest telt als "overig".
+    const naam = t[sleutel(h)] || namen.length < 300 ? sleutel(h) : 'overig';
+    const r = (t[naam] ??= { bron: h.bron, bezoek: 0, verhaal: 0, ontwerp: 0 });
+    r[stap]++;
+    return JSON.stringify(t);
+  });
 }
 
-// Vat afgesloten dagen samen en ruimt de losse gebeurtenissen op (draait vanuit de achtergrondtaak).
-export async function vatSamen() {
-  const vandaag = dagVan(new Date());
-  for (const dag of laatsteDagen(4)) {
-    if (dag === vandaag || (await leesDocument(`stats/${dag}`))) continue;
-    const ms = await leesMetingen(dag);
-    if (!ms.length) continue;
-    await zetDocument(`stats/${dag}`, tel(ms));
-    await wisMetingen(dag);
-  }
-}
+export const tellingVan = async (dag: string): Promise<DagTelling> => (await leesDocument<DagTelling>(`stats/${dag}`)) ?? {};

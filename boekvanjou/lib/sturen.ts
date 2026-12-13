@@ -1,5 +1,5 @@
 // Bijsturen van campagnes: met de hand vanuit het beheer, of vanzelf volgens de regel.
-import { leesAdsLog, logAds, zetActief, zetDagbudget, type Instellingen } from './ads';
+import { adsMode, leesAdsLog, leesInstellingen, logAds, zetActief, zetDagbudget, type Instellingen } from './ads';
 import { overzicht, type Rij } from './dashboard';
 
 const MIN_DAGBUDGET = 500; // onder vijf euro per dag heeft een campagne geen zin
@@ -24,8 +24,9 @@ export async function stuur(r: Rij, wat: 'pauzeer' | 'hervat' | 'omhoog' | 'omla
 
 // Draait vanuit de achtergrondtaak. Hooguit één ingreep per campagne per dag, op basis van de laatste zeven dagen.
 export async function stuurAutomatisch() {
+  // Eerst de goedkope controle: staat het aan? Pas dan alle cijfers ophalen.
+  if (adsMode() !== 'meta' || !(await leesInstellingen()).automatisch) return 0;
   const o = await overzicht(7);
-  if (!o.adsAan || !o.instellingen.automatisch) return 0;
   const vandaag = new Date().toISOString().slice(0, 10);
   // Wat vandaag al is aangepast, met de hand of vanzelf, laten we tot morgen met rust.
   const alGedaan = new Set((await leesAdsLog()).filter((l) => l.at.slice(0, 10) === vandaag).map((l) => l.campagne));
