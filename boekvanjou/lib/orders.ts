@@ -2,6 +2,7 @@ import { getStory } from './stories';
 import { isPaid, paymentMode } from './providers/payment';
 import { getOrder, saveOrder, type Order } from './store';
 import { mailOver } from './mail';
+import { imageMode } from './providers/images';
 
 export async function markPaid(order: Order) {
   if (order.status !== 'awaiting_payment') return order;
@@ -35,6 +36,7 @@ export function publicView(order: Order) {
     totaalCents: order.totaalCents,
     regenerationsLeft: order.regenerationsLeft,
     track: order.track,
+    testplaten: imageMode() === 'test', // de platen zijn nog geen echte tekeningen
     error: order.status === 'failed' ? order.error ?? 'onbekende fout' : undefined,
     pages: order.pages.map((p, i) => ({ status: p.status, version: p.version, tekst: story.scenes[i].tekst.replaceAll('{naam}', order.childName) })),
   };

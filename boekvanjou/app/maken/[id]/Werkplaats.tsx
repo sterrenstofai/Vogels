@@ -6,7 +6,7 @@ import { getStory } from '@/lib/stories';
 import { boekBladen } from '@/lib/boek';
 
 type Page = { status: 'pending' | 'running' | 'done' | 'failed'; version: number; tekst: string };
-type View = { id: string; status: 'draft' | 'awaiting_payment' | 'paid' | 'generating' | 'review' | 'printing' | 'shipped' | 'refunded' | 'failed'; track?: { code: string; url?: string }; titel: string; childName: string; opdracht: string; storySlug: string; regenerationsLeft: number; error?: string; pages: Page[] };
+type View = { id: string; status: 'draft' | 'awaiting_payment' | 'paid' | 'generating' | 'review' | 'printing' | 'shipped' | 'refunded' | 'failed'; track?: { code: string; url?: string }; testplaten?: boolean; titel: string; childName: string; opdracht: string; storySlug: string; regenerationsLeft: number; error?: string; pages: Page[] };
 
 export function Werkplaats({ id }: { id: string }) {
   const [v, setV] = useState<View | null>(null);
@@ -91,6 +91,7 @@ export function Werkplaats({ id }: { id: string }) {
       <div className="status" aria-live="polite">
         <Stappen nu={3} />
         <h1>We tekenen {v.childName} in het verhaal</h1>
+        {v.testplaten && <p className="proefmelding">Testversie: er worden nu testplaten gemaakt, nog geen echte tekeningen van {v.childName}.</p>}
         <p>{klaar} van de {v.pages.length} platen zijn klaar. Je kunt deze pagina open laten of later terugkomen via dezelfde link.</p>
         <div className="balk" role="progressbar" aria-valuemin={0} aria-valuemax={v.pages.length} aria-valuenow={klaar}><i style={{ width: `${(klaar / v.pages.length) * 100}%` }} /></div>
         <div className="platen">
@@ -111,6 +112,7 @@ export function Werkplaats({ id }: { id: string }) {
           <h1>Kijk het boek na.</h1>
           <p>Blader er rustig doorheen. Niet tevreden over een plaat? Je mag er drie opnieuw laten maken.</p>
         </div>
+        {v.testplaten && <p className="proefmelding">Dit zijn testplaten: je foto staat in een getekend helmpje. In de echte winkel staat hier op elke plaat een tekening van {v.childName}, zoals in het voorbeeldboek.</p>}
         <Bladerboek story={getStory(v.storySlug)!} naam={v.childName} onBlad={setOpen}
           bladen={boekBladen(getStory(v.storySlug)!, v.childName, v.opdracht)} platen={v.pages.map((_, i) => src(i))} />
         {fout && <p className="fout" role="alert">{fout}</p>}

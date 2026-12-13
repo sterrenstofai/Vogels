@@ -5,7 +5,7 @@ export function Stappen({ nu }: { nu: number }) {
   return (
     <ol className="route" aria-label="Stappen">
       {NAMEN.map((n, i) => (
-        <li key={n} className={i < nu ? 'af' : i === nu ? 'nu' : ''} aria-current={i === nu ? 'step' : undefined}>{n}</li>
+        <li key={n} className={i < nu ? 'af' : i === nu ? 'nu' : ''} aria-current={i === nu ? 'step' : undefined}><span>{n}</span></li>
       ))}
     </ol>
   );
