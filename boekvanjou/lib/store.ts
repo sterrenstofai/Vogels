@@ -51,12 +51,9 @@ interface KV {
   list(prefix: string): Promise<string[]>;
   // Schrijft alleen als de sleutel nog niet bestaat; geeft terug of dat gelukt is.
   setNieuw(key: string, data: string): Promise<boolean>;
-  // Leest, laat `fn` de nieuwe inhoud maken en schrijft die weg, zonder dat een gelijktijdige schrijver verloren gaat.
-  werkBij(key: string, fn: (oud: string | null) => string): Promise<void>;
 }
 
 const DIR = path.resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR || '.data');
-let bijwerkRij: Promise<void> = Promise.resolve();
 const schijf: KV = {
   async get(key) { try { return await fs.readFile(path.join(DIR, key)); } catch { return null; } },
   async set(key, data) {
@@ -72,10 +69,6 @@ const schijf: KV = {
     await fs.mkdir(path.dirname(p), { recursive: true });
     try { await fs.writeFile(p, data, { flag: 'wx' }); return true; } catch { return false; }
   },
-  async werkBij(key, fn) {
-    bijwerkRij = bijwerkRij.then(async () => { await schijf.set(key, fn((await schijf.get(key))?.toString('utf8') ?? null)); }, () => {});
-    await bijwerkRij;
-  },
   async list(prefix) {
     const namen = await fs.readdir(path.join(DIR, prefix)).catch(() => [] as string[]);
     return namen.filter((n) => !/\.[a-f0-9]{8}$/.test(n)).map((n) => prefix + n);
@@ -85,20 +78,21 @@ const schijf: KV = {
 function blobs(): KV {
   const store = async () => (await import('@netlify/blobs')).getStore({ name: 'boekvanjou', consistency: 'strong' });
   return {
-    async get(key) { const d = await (await store()).get(key, { type: 'arrayBuffer' }); return d ? Buffer.from(d) : null; },
+    // Op Netlify komt het lezen van een sleutel die niet bestaat niet terug (gemeten met /api/cron/proef).
+    // Daarom kijken we eerst of de sleutel er is; dat antwoordt wel meteen. Blijft het lezen toch hangen,
+    // dan melden we een fout in plaats van te doen alsof er niets staat.
+    async get(key) {
+      const st = await store();
+      if (!(await st.list({ prefix: key })).blobs.some((b) => b.key === key)) return null;
+      const d = await Promise.race([
+        st.get(key, { type: 'arrayBuffer' }),
+        new Promise<never>((_, nee) => setTimeout(() => nee(new Error(`opslag gaf geen antwoord op ${key}`)), 8000)),
+      ]);
+      return d ? Buffer.from(d) : null;
+    },
     async set(key, data) { await (await store()).set(key, typeof data === 'string' ? data : new Uint8Array(data).buffer as ArrayBuffer); },
     async del(key) { await (await store()).delete(key); },
     async setNieuw(key, data) { return (await (await store()).set(key, data, { onlyIfNew: true })).modified; },
-    async werkBij(key, fn) {
-      const st = await store();
-      for (let i = 0; i < 6; i++) {
-        const nu = await st.getWithMetadata(key, { type: 'text' });
-        const nieuw = fn(nu?.data ?? null);
-        const { modified } = nu?.etag ? await st.set(key, nieuw, { onlyIfMatch: nu.etag }) : await st.set(key, nieuw, { onlyIfNew: true });
-        if (modified) return;
-        await new Promise((r) => setTimeout(r, 40 + Math.random() * 120)); // een ander was ons voor: opnieuw lezen
-      }
-    },
     // Een map opvragen kan bij Netlify blijven hangen als er niets in staat; na vier seconden gaan we uit van leeg.
     async list(prefix) {
       const werk = (async () => (await (await store()).list({ prefix })).blobs.map((b) => b.key))();
@@ -158,17 +152,36 @@ export const zetJob = (naam: string, data: Buffer | string) => kv().set(jobKey(n
 export const leesJob = (naam: string) => kv().get(jobKey(naam)).catch(() => null);
 export const wisJob = (naam: string) => kv().del(jobKey(naam)).catch(() => {});
 
-// ---- metingen: één document met tellers per dag ----
-export const werkDocumentBij = (naam: string, fn: (oud: string | null) => string) => {
-  if (!/^stats\/\d{4}-\d{2}-\d{2}$/.test(naam)) throw new Error('ongeldig pad');
-  return kv().werkBij(`${naam}.json`, fn);
-};
+// ---- metingen en instellingen: kleine documenten ----
+const DOC = /^(stats\/\d{4}-\d{2}-\d{2}(-s\d)?|instellingen|adslog)$/;
+
+// Leest een document, laat `fn` de nieuwe inhoud maken en schrijft die weg. Een kort slot zorgt dat twee
+// schrijvers elkaar niet overschrijven. Lukt het slot niet binnen een paar seconden, dan slaan we deze keer over.
+export async function werkDocumentBij(naam: string, fn: (oud: string | null) => string): Promise<boolean> {
+  if (!DOC.test(naam)) throw new Error('ongeldig pad');
+  const slot = `locks/doc-${naam.replace('/', '-')}`;
+  let heeft = false;
+  for (let i = 0; i < 20 && !heeft; i++) {
+    heeft = await kv().setNieuw(slot, String(Date.now()));
+    if (heeft) break;
+    // Alleen een slot dat er aantoonbaar te lang ligt ruimen we op; is het net vrijgegeven, dan proberen we gewoon opnieuw.
+    const sinds = Number((await kv().get(slot))?.toString());
+    if (Number.isFinite(sinds) && sinds > 0 && Date.now() - sinds > 8000) await kv().del(slot);
+    await wacht(60 + Math.random() * 140);
+  }
+  if (!heeft) return false;
+  try {
+    await kv().set(`${naam}.json`, fn((await kv().get(`${naam}.json`))?.toString('utf8') ?? null));
+    return true;
+  } finally { await kv().del(slot).catch(() => {}); }
+}
+export const wisDocument = (naam: string) => { if (!DOC.test(naam)) throw new Error('ongeldig pad'); return kv().del(`${naam}.json`); };
 export async function leesDocument<T>(naam: string): Promise<T | null> {
-  if (!/^(stats\/\d{4}-\d{2}-\d{2}|instellingen|adslog)$/.test(naam)) throw new Error('ongeldig pad');
+  if (!DOC.test(naam)) throw new Error('ongeldig pad');
   try { const d = await kv().get(`${naam}.json`); return d ? (JSON.parse(d.toString('utf8')) as T) : null; } catch { return null; }
 }
 export async function zetDocument(naam: string, data: unknown) {
-  if (!/^(stats\/\d{4}-\d{2}-\d{2}|instellingen|adslog)$/.test(naam)) throw new Error('ongeldig pad');
+  if (!DOC.test(naam)) throw new Error('ongeldig pad');
   await kv().set(`${naam}.json`, JSON.stringify(data));
 }
 
@@ -211,12 +224,14 @@ const VERVALT = 40_000;
 async function pakSlot(id: string): Promise<boolean> {
   const key = `locks/${id}`;
   if (await kv().setNieuw(key, String(Date.now()))) return true;
-  const oud = Number((await kv().get(key))?.toString() || 0);
+  const oud = Number((await kv().get(key))?.toString());
+  // Net vrijgegeven (er staat niets meer): meteen nog een keer proberen. Anders alleen overnemen als het slot verlopen is.
+  if (!Number.isFinite(oud) || oud <= 0) return kv().setNieuw(key, String(Date.now()));
   if (Date.now() - oud < VERVALT) return false;
   await kv().del(key);
   return kv().setNieuw(key, String(Date.now()));
 }
-const wacht = (ms: number) => new Promise((r) => setTimeout(r, ms));
+function wacht(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
 
 const locks = new Map<string, Promise<unknown>>();
 function inRij<T>(id: string, fn: () => Promise<T>): Promise<T> {

@@ -66,7 +66,8 @@ export async function advance(order: Order): Promise<Order> {
   }
 
   if (order.pages.every((p) => p.status === 'done')) order.status = 'review';
-  else if (!order.pages.some((p) => p.status === 'running' || p.status === 'pending')) order.status = 'failed';
+  // Mislukt de eerste plaat definitief, dan kan de rest niet beginnen: die wachten op de eerste als voorbeeld.
+  else if (order.pages[0].status === 'failed' || !order.pages.some((p) => p.status === 'running' || p.status === 'pending')) order.status = 'failed';
   await saveOrder(order);
   if (order.status === 'review') await mailOver(order, 'nakijken');
   if (order.status === 'failed') await mailOver(order, 'mislukt');

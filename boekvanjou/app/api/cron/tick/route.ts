@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { checkPayment } from '@/lib/orders';
 import { advance } from '@/lib/pipeline';
 import { stuurAutomatisch } from '@/lib/sturen';
+import { vatSamen } from '@/lib/meten';
 import { deleteFile, deleteFiles, deleteOrder, getOrder, listAllOrders, ruimRecordsOp, saveOrder, alsVrij } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -66,6 +67,8 @@ export async function GET(req: Request) {
   await binnen('opruimen', 5000, ruimRecordsOp(), undefined);
   klok('opruimen');
   if (!opTijd()) return NextResponse.json({ ...uit, afgebroken: 'opruimen', aantal: alle.length, traag, duur });
+  await binnen('samenvatten', 5000, vatSamen(), undefined);
+  klok('samenvatten');
   const bijgestuurd = await binnen('sturen', 6000, stuurAutomatisch(), 0);
   klok('sturen');
   return NextResponse.json({ ...uit, bijgestuurd, aantal: alle.length, vast, traag, duur });

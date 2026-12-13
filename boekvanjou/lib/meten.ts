@@ -1,5 +1,5 @@
 // Tellingen van bezoek en stappen op de site, per dag en per campagne.
-import { leesDocument, werkDocumentBij } from './store';
+import { leesDocument, werkDocumentBij, wisDocument, zetDocument } from './store';
 
 export const STAPPEN_SITE = ['bezoek', 'verhaal', 'ontwerp'] as const;
 const net = (v: unknown, standaard: string) => (typeof v === 'string' && /^[\w .:\-]{1,60}$/.test(v.trim()) ? v.trim() : standaard);
@@ -16,18 +16,44 @@ export type Stap = (typeof STAPPEN_SITE)[number];
 export const dagVan = (d: Date) => d.toISOString().slice(0, 10);
 export const laatsteDagen = (n: number) => Array.from({ length: n }, (_, i) => dagVan(new Date(Date.now() - (n - 1 - i) * 864e5)));
 
-// Telt één stap bij in de tellers van vandaag.
+// De tellers van vandaag staan verdeeld over een paar documenten, zodat veel bezoek tegelijk
+// niet op één slot hoeft te wachten. Een afgesloten dag wordt samengevoegd tot één document.
+const DELEN = 8;
+const leeg = () => ({ bezoek: 0, verhaal: 0, ontwerp: 0 });
+
 export function tel(stap: Stap, h: { bron: string; campagne: string }) {
-  return werkDocumentBij(`stats/${dagVan(new Date())}`, (oud) => {
+  const deel = Math.floor(Math.random() * DELEN);
+  return werkDocumentBij(`stats/${dagVan(new Date())}-s${deel}`, (oud) => {
     let t: DagTelling = {};
     try { t = oud ? JSON.parse(oud) : {}; } catch {}
-    const namen = Object.keys(t);
     // Meer dan 300 verschillende bronnen op één dag is geen echt verkeer; de rest telt als "overig".
-    const naam = t[sleutel(h)] || namen.length < 300 ? sleutel(h) : 'overig';
-    const r = (t[naam] ??= { bron: h.bron, bezoek: 0, verhaal: 0, ontwerp: 0 });
+    const naam = t[sleutel(h)] || Object.keys(t).length < 300 ? sleutel(h) : 'overig';
+    const r = (t[naam] ??= { bron: h.bron, ...leeg() });
     r[stap]++;
     return JSON.stringify(t);
   });
 }
 
-export const tellingVan = async (dag: string): Promise<DagTelling> => (await leesDocument<DagTelling>(`stats/${dag}`)) ?? {};
+async function delenVan(dag: string): Promise<DagTelling> {
+  const uit: DagTelling = {};
+  const delen = await Promise.all(Array.from({ length: DELEN }, (_, i) => leesDocument<DagTelling>(`stats/${dag}-s${i}`)));
+  for (const d of delen) for (const [naam, v] of Object.entries(d ?? {})) {
+    const r = (uit[naam] ??= { bron: v.bron, ...leeg() });
+    for (const st of STAPPEN_SITE) r[st] += v[st] ?? 0;
+  }
+  return uit;
+}
+
+export const tellingVan = async (dag: string): Promise<DagTelling> => (await leesDocument<DagTelling>(`stats/${dag}`)) ?? (await delenVan(dag));
+
+// Voegt de delen van afgesloten dagen samen (draait vanuit de achtergrondtaak).
+export async function vatSamen() {
+  const vandaag = dagVan(new Date());
+  for (const dag of laatsteDagen(4)) {
+    if (dag === vandaag || (await leesDocument(`stats/${dag}`))) continue;
+    const t = await delenVan(dag);
+    if (!Object.keys(t).length) continue;
+    await zetDocument(`stats/${dag}`, t);
+    await Promise.all(Array.from({ length: DELEN }, (_, i) => wisDocument(`stats/${dag}-s${i}`).catch(() => {})));
+  }
+}
