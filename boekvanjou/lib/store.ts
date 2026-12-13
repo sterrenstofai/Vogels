@@ -45,6 +45,8 @@ interface KV {
   set(key: string, data: Buffer | string): Promise<void>;
   del(key: string): Promise<void>;
   list(prefix: string): Promise<string[]>;
+  // Schrijft alleen als de sleutel nog niet bestaat; geeft terug of dat gelukt is.
+  setNieuw(key: string, data: string): Promise<boolean>;
 }
 
 const DIR = path.resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR || '.data');
@@ -58,6 +60,11 @@ const schijf: KV = {
     await fs.rename(tmp, p);
   },
   async del(key) { await fs.rm(path.join(DIR, key), { force: true }); },
+  async setNieuw(key, data) {
+    const p = path.join(DIR, key);
+    await fs.mkdir(path.dirname(p), { recursive: true });
+    try { await fs.writeFile(p, data, { flag: 'wx' }); return true; } catch { return false; }
+  },
   async list(prefix) {
     const namen = await fs.readdir(path.join(DIR, prefix)).catch(() => [] as string[]);
     return namen.filter((n) => !/\.[a-f0-9]{8}$/.test(n)).map((n) => prefix + n);
@@ -70,6 +77,7 @@ function blobs(): KV {
     async get(key) { const d = await (await store()).get(key, { type: 'arrayBuffer' }); return d ? Buffer.from(d) : null; },
     async set(key, data) { await (await store()).set(key, typeof data === 'string' ? data : new Uint8Array(data).buffer as ArrayBuffer); },
     async del(key) { await (await store()).delete(key); },
+    async setNieuw(key, data) { return (await (await store()).set(key, data, { onlyIfNew: true })).modified; },
     async list(prefix) { return (await (await store()).list({ prefix })).blobs.map((b) => b.key); },
   };
 }
@@ -148,14 +156,45 @@ export async function listMail(max = 100): Promise<MailLog[]> {
   return uit.filter((m): m is MailLog => !!m);
 }
 
-// Eén bewerking per bestelling tegelijk. Dit werkt binnen één proces; op een
-// platform met meerdere processen kan een stap heel soms dubbel lopen.
+// Eén bewerking per bestelling tegelijk, ook als er meerdere servers draaien:
+// binnen dit proces een wachtrij, daarbuiten een slot in de opslag. Een slot dat
+// blijft liggen (bijvoorbeeld na een afgebroken verzoek) vervalt na 40 seconden.
+const VERVALT = 40_000;
+async function pakSlot(id: string): Promise<boolean> {
+  const key = `locks/${id}`;
+  if (await kv().setNieuw(key, String(Date.now()))) return true;
+  const oud = Number((await kv().get(key))?.toString() || 0);
+  if (Date.now() - oud < VERVALT) return false;
+  await kv().del(key);
+  return kv().setNieuw(key, String(Date.now()));
+}
+const wacht = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 const locks = new Map<string, Promise<unknown>>();
-export function withLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
+function inRij<T>(id: string, fn: () => Promise<T>): Promise<T> {
   const prev = locks.get(id) ?? Promise.resolve();
   const next = prev.then(fn, fn);
   const tail = next.catch(() => {});
   locks.set(id, tail);
   tail.then(() => { if (locks.get(id) === tail) locks.delete(id); });
   return next;
+}
+
+// Voor handelingen van de klant of de beheerder: wacht tot de bestelling vrij is.
+export function withLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
+  if (!ID.test(id)) return fn();
+  return inRij(id, async () => {
+    let heeft = false;
+    for (let i = 0; i < 30 && !(heeft = await pakSlot(id)); i++) await wacht(300);
+    try { return await fn(); } finally { if (heeft) await kv().del(`locks/${id}`).catch(() => {}); }
+  });
+}
+
+// Voor het doorzetten op de achtergrond: is een ander al bezig, dan slaan we deze beurt over.
+export function alsVrij<T>(id: string, fn: () => Promise<T>, anders: () => Promise<T>): Promise<T> {
+  if (!ID.test(id)) return anders();
+  return inRij(id, async () => {
+    if (!(await pakSlot(id))) return anders();
+    try { return await fn(); } finally { await kv().del(`locks/${id}`).catch(() => {}); }
+  });
 }

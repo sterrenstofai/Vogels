@@ -12,6 +12,7 @@ import sharp from 'sharp';
 
 const TEGELIJK = 4;
 const MAX_POGINGEN = 3;
+const PER_BEURT = 2; // zoveel klare platen halen we per verzoek binnen; een verzoek mag niet te lang duren
 export const pageFile = (i: number) => `pagina-${i}.jpg`;
 
 export async function advance(order: Order): Promise<Order> {
@@ -21,11 +22,13 @@ export async function advance(order: Order): Promise<Order> {
   const foto = await getFile(order.id, 'foto.jpg');
   if (!foto) { order.status = 'paid'; order.hasPhoto = false; await saveOrder(order); return order; }
 
-  for (let i = 0; i < order.pages.length; i++) {
+  let binnen = 0;
+  for (let i = 0; i < order.pages.length && binnen < PER_BEURT; i++) {
     const p = order.pages[i];
     if (p.status !== 'running' || !p.jobId) continue;
     const r = await provider.poll(p.jobId);
     if (r.status === 'done') {
+      binnen++;
       const jpg = await sharp(r.image).resize(PLAAT_PX, PLAAT_PX, { fit: 'cover' }).jpeg({ quality: 88 }).toBuffer();
       await putFile(order.id, pageFile(i), jpg);
       p.status = 'done'; p.jobId = undefined; p.version++;

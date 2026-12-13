@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { checkPayment } from '@/lib/orders';
 import { advance } from '@/lib/pipeline';
-import { deleteFile, deleteFiles, deleteOrder, getOrder, listAllOrders, ruimRecordsOp, saveOrder, withLock } from '@/lib/store';
+import { deleteFile, deleteFiles, deleteOrder, getOrder, listAllOrders, ruimRecordsOp, saveOrder, alsVrij } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 const DAG = 24 * 60 * 60 * 1000;
@@ -22,12 +22,12 @@ export async function GET(req: Request) {
       continue;
     }
     if (o.status === 'awaiting_payment' || o.status === 'generating') {
-      await withLock(o.id, async () => {
+      await alsVrij(o.id, async () => {
         let order = await getOrder(o.id);
         if (!order) return;
         order = await checkPayment(order);
         await advance(order).catch((e) => console.error('[tick]', e));
-      });
+      }, async () => {});
       uit.doorgezet++;
     }
     // Een foto die 90 dagen na betaling nog niet tot een boek heeft geleid, gaat weg.
