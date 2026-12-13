@@ -12,7 +12,7 @@ const POORT = Number(process.env.NEP_POORT) || 4010;
 const ik = `http://localhost:${POORT}`;
 const plaat = readFileSync(new URL('../public/voorbeeld/ruimteschipper/plaat-0.jpg', import.meta.url));
 const beelden = new Map(), betalingen = new Map();
-export const log = { higgsfield: [], mail: [], gelato: [], druk429: 0 };
+export const log = { higgsfield: [], gemini: [], mail: [], gelato: [], druk429: 0 };
 let teller = 0;
 
 const lees = (req) => new Promise((r) => { let d = ''; req.on('data', (c) => (d += c)); req.on('end', () => r(d)); });
@@ -41,6 +41,16 @@ http.createServer(async (req, res) => {
     return json(res, 200, Date.now() < t ? { status: 'in_progress', request_id: st[1] } : { status: 'completed', request_id: st[1], images: [{ url: `${ik}/beeld.jpg` }] });
   }
   if (u.pathname === '/beeld.jpg') { res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return res.end(plaat); }
+
+  // ---- Google Gemini (antwoordt pas na een paar seconden, zoals de echte) ----
+  if (req.method === 'POST' && u.pathname === '/v1beta/interactions') {
+    if (!req.headers['x-goog-api-key']) return json(res, 401, { error: 'geen sleutel' });
+    if (++teller % 5 === 0) { log.druk429++; return json(res, 429, { error: 'te druk' }); }
+    const beelden = (b.input || []).filter((x) => x.type === 'image');
+    log.gemini.push({ model: b.model, beelden: beelden.map((x) => `${x.mime_type} ${Math.round((x.data || '').length * 0.75 / 1024)} kB`), formaat: b.response_format, tekst: (b.input || []).find((x) => x.type === 'text')?.text });
+    await new Promise((r) => setTimeout(r, 2500));
+    return json(res, 200, { id: 'int' + teller, steps: [{ type: 'model_output', content: [{ type: 'image', mime_type: 'image/jpeg', data: plaat.toString('base64') }] }] });
+  }
 
   // ---- Mollie ----
   if (req.method === 'POST' && u.pathname === '/v2/payments') {
@@ -78,4 +88,4 @@ http.createServer(async (req, res) => {
   if (u.pathname === '/_log') return json(res, 200, log);
   json(res, 404, { fout: 'onbekend pad ' + u.pathname });
 }).listen(POORT, () => console.log(`Nepdiensten op ${ik}. Start de site met:
-SITE_URL=http://localhost:3000 HIGGSFIELD_API=${ik} HIGGSFIELD_KEY_ID=a HIGGSFIELD_KEY_SECRET=b MOLLIE_API=${ik} MOLLIE_API_KEY=test_x RESEND_API=${ik} RESEND_API_KEY=x GELATO_ORDER_API=${ik} GELATO_PRODUCT_API=${ik} GELATO_API_KEY=x GELATO_PRODUCT_UID_HARDCOVER=nep npm run dev`));
+SITE_URL=http://localhost:3000 GEMINI_API=${ik} GEMINI_API_KEY=x MOLLIE_API=${ik} MOLLIE_API_KEY=test_x RESEND_API=${ik} RESEND_API_KEY=x GELATO_ORDER_API=${ik} GELATO_PRODUCT_API=${ik} GELATO_API_KEY=x GELATO_PRODUCT_UID_HARDCOVER=nep npm run dev`));

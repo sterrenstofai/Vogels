@@ -8,12 +8,15 @@
 // naar de documentatie en nog niet met een echte sleutel getest; hetzelfde model is
 // wel met de hand geprobeerd en houdt een kind goed herkenbaar.
 import sharp from 'sharp';
+import { leesJob, newId, opNetlify, wisJob, zetJob } from '../store';
+import { voerUit, type GeminiTaak } from './gemini';
 
 export type ImageJob = {
   prompt: string;
   stijl: string;
   pagina: number;
   naam: string;
+  orderId: string;
   foto: Buffer; // voor de testmaker
   referenties: string[]; // openbare adressen: eerst de foto, daarna (als die er is) de eerste plaat
 };
@@ -79,8 +82,9 @@ export function bouwPrompt(job: Pick<ImageJob, 'prompt' | 'stijl' | 'referenties
   const tweede = job.referenties.length > 1;
   return [
     job.stijl,
-    tweede ? 'Use the exact same illustration style and the same illustrated character as in the second reference image.' : '',
-    'The main character is the child from the reference photo, drawn as an illustrated character but clearly recognisable: same face shape, hair, skin and smile.',
+    'The first reference image is a photo of the child who is the main character.',
+    tweede ? 'The second reference image is an earlier illustration from the same book: use exactly its illustration style and the same illustrated character.' : '',
+    'Draw the child as an illustrated character that is clearly recognisable as the child in the photo: the same face shape, eyes, nose, hair colour and hairstyle, skin tone and smile. Do not copy the clothes or the background of the photo.',
     `Scene: ${job.prompt}.`,
     'Full square composition, the child\'s face clearly visible. No text, no letters, no captions in the image.',
   ].filter(Boolean).join(' ');
@@ -122,5 +126,51 @@ const higgsfield: ImageProvider = {
   },
 };
 
-export const imageMode = () => (process.env.HIGGSFIELD_KEY_ID && process.env.HIGGSFIELD_KEY_SECRET ? 'higgsfield' : 'test');
-export const imageProvider = (): ImageProvider => (imageMode() === 'higgsfield' ? higgsfield : testProvider);
+// Google Gemini: de opdracht wordt klaargezet en los uitgevoerd (zie gemini.ts);
+// hier kijken we alleen of de uitkomst er al is.
+const TE_LANG = 9 * 60 * 1000;
+const gemini: ImageProvider = {
+  naam: 'gemini',
+  async submit(job) {
+    const jobId = newId();
+    const taak: GeminiTaak = { orderId: job.orderId, metEerste: job.referenties.length > 1, tekst: bouwPrompt(job), at: Date.now() };
+    await zetJob(`${jobId}.in.json`, JSON.stringify(taak));
+    if (opNetlify()) {
+      const site = (process.env.SITE_URL || process.env.URL || '').replace(/\/$/, '');
+      const res = await fetch(`${site}/.netlify/functions/plaat-background`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ''}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId }),
+      });
+      if (res.status !== 202 && !res.ok) { await wisJob(`${jobId}.in.json`); throw new Error(`achtergrondfunctie gaf ${res.status}`); }
+    } else void voerUit(jobId);
+    return jobId;
+  },
+  async poll(jobId) {
+    if (!/^[a-f0-9]{32}$/.test(jobId)) return { status: 'failed', reden: 'onbekende opdracht' };
+    const ruim = () => Promise.all(['in.json', 'uit.json', 'jpg'].map((x) => wisJob(`${jobId}.${x}`)));
+    const uit = await leesJob(`${jobId}.uit.json`);
+    if (!uit) {
+      const taak = await leesJob(`${jobId}.in.json`);
+      if (!taak) return { status: 'failed', reden: 'opdracht niet gevonden' };
+      if (Date.now() - (JSON.parse(taak.toString('utf8')) as GeminiTaak).at < TE_LANG) return { status: 'running' };
+      await ruim();
+      return { status: 'failed', reden: 'het maken duurde te lang' };
+    }
+    const r = JSON.parse(uit.toString('utf8')) as { ok?: true; fout?: string };
+    const image = r.ok ? await leesJob(`${jobId}.jpg`) : null;
+    await ruim();
+    return image ? { status: 'done', image } : { status: 'failed', reden: r.fout || 'het beeld ontbreekt' };
+  },
+};
+
+// Welke beeldmaker: Gemini als die sleutel er is, anders Higgsfield, anders de testmaker. BEELD dwingt een keuze af.
+export function imageMode(): 'gemini' | 'higgsfield' | 'test' {
+  const g = !!process.env.GEMINI_API_KEY, h = !!(process.env.HIGGSFIELD_KEY_ID && process.env.HIGGSFIELD_KEY_SECRET);
+  const wil = process.env.BEELD;
+  if (wil === 'test') return 'test';
+  if (wil === 'gemini' && g) return 'gemini';
+  if (wil === 'higgsfield' && h) return 'higgsfield';
+  return g ? 'gemini' : h ? 'higgsfield' : 'test';
+}
+export const imageProvider = (): ImageProvider => ({ gemini, higgsfield, test: testProvider })[imageMode()];

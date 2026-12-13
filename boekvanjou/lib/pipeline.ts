@@ -51,7 +51,7 @@ export async function advance(order: Order): Promise<Order> {
     if (i > 0 && !eersteKlaar) break;
     try {
       p.jobId = await provider.submit({
-        prompt: story.scenes[i].prompt, stijl: story.stijl, foto, pagina: i, naam: order.childName,
+        prompt: story.scenes[i].prompt, stijl: story.stijl, foto, pagina: i, naam: order.childName, orderId: order.id,
         referenties: i > 0 ? [fotoUrl, `${site}/api/orders/${order.id}/files/${pageFile(0)}`] : [fotoUrl],
       });
     } catch (e) {

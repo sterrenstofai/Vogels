@@ -7,7 +7,7 @@ import { storeMode } from './store';
 
 export const koppelingen = () => ({
   Betalen: paymentMode() === 'mollie' ? 'Mollie' : 'testbetaling',
-  Platen: imageMode() === 'higgsfield' ? 'Higgsfield' : 'testplaten',
+  Platen: { gemini: 'Google Gemini', higgsfield: 'Higgsfield', test: 'testplaten' }[imageMode()],
   Drukker: printMode() === 'echt' ? 'Gelato' : 'testdrukkers',
   Mail: mailMode() === 'resend' ? 'Resend' : 'niet verstuurd',
   Opslag: storeMode() === 'blobs' ? 'Netlify Blobs' : 'schijf',

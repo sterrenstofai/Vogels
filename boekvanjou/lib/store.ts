@@ -84,7 +84,7 @@ function blobs(): KV {
 
 // Op Netlify is de schijf alleen-lezen, dus daar moet het Blobs zijn. Tijdens het draaien
 // zet Netlify niet NETLIFY maar wel NETLIFY_BLOBS_CONTEXT; STORE=blobs dwingt het af.
-const opNetlify = () => !!(process.env.NETLIFY || process.env.NETLIFY_BLOBS_CONTEXT || (globalThis as { netlifyBlobsContext?: unknown }).netlifyBlobsContext);
+export const opNetlify = () => !!(process.env.NETLIFY || process.env.NETLIFY_BLOBS_CONTEXT || (globalThis as { netlifyBlobsContext?: unknown }).netlifyBlobsContext);
 export const storeMode = () => (process.env.STORE === 'blobs' || (opNetlify() && process.env.STORE !== 'schijf') ? 'blobs' : 'schijf');
 let _kv: KV | undefined;
 const kv = () => (_kv ??= storeMode() === 'blobs' ? blobs() : schijf);
@@ -123,6 +123,13 @@ export async function deleteFiles(id: string) {
   if (!ID.test(id)) return;
   for (const k of await kv().list(`files/${id}/`)) await kv().del(k);
 }
+
+// ---- werk in uitvoering van de beelddienst (opdracht, uitkomst en beeld per plaat) ----
+const JOB = /^[a-f0-9]{32}\.(in\.json|uit\.json|jpg)$/;
+const jobKey = (naam: string) => { if (!JOB.test(naam)) throw new Error('ongeldig pad'); return `jobs/${naam}`; };
+export const zetJob = (naam: string, data: Buffer | string) => kv().set(jobKey(naam), data);
+export const leesJob = (naam: string) => kv().get(jobKey(naam)).catch(() => null);
+export const wisJob = (naam: string) => kv().del(jobKey(naam)).catch(() => {});
 
 // ---- losse gegevens: inloglinks, sessies en verstuurde mail ----
 type Soort = 'logins' | 'sessions';
