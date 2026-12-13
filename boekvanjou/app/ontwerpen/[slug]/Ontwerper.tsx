@@ -1,13 +1,14 @@
 'use client';
 import { useState } from 'react';
 import { Boek } from '@/components/Cover';
-import { vulNaam, type Story } from '@/lib/stories';
+import { STIJLEN, vulNaam, type Stijl, type Story } from '@/lib/stories';
 import { PRIJZEN, euro, type Format } from '@/lib/pricing';
 
 export function Ontwerper({ story }: { story: Story }) {
   const [naam, setNaam] = useState('');
   const [opdracht, setOpdracht] = useState('');
   const [format, setFormat] = useState<Format>('hardcover');
+  const [stijl, setStijl] = useState<Stijl>('getekend');
   const [fout, setFout] = useState('');
   const [bezig, setBezig] = useState(false);
   const toon = naam.trim() || 'jouw kind';
@@ -16,7 +17,7 @@ export function Ontwerper({ story }: { story: Story }) {
     e.preventDefault();
     setFout(''); setBezig(true);
     try {
-      const res = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ storySlug: story.slug, childName: naam, opdracht, format }) });
+      const res = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ storySlug: story.slug, childName: naam, opdracht, format, stijl }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.fout);
       window.location.href = `/voorbeeld/${data.id}`;
@@ -46,6 +47,19 @@ export function Ontwerper({ story }: { story: Story }) {
             <textarea value={opdracht} onChange={(e) => setOpdracht(e.target.value)} maxLength={160} rows={3} placeholder="Voor Sam, van opa en oma. Lees maar lekker." />
           </label>
           <span className="noot">{160 - opdracht.length} tekens over</span>
+        </fieldset>
+        <fieldset>
+          <legend>Stijl van de platen</legend>
+          <div className="keuze" role="radiogroup" aria-label="Stijl van de platen">
+            {(Object.keys(STIJLEN) as Stijl[]).map((k) => (
+              <label key={k}>
+                <input type="radio" name="stijl" checked={stijl === k} onChange={() => setStijl(k)} />
+                {STIJLEN[k].naam}
+                <small>{STIJLEN[k].uitleg}</small>
+              </label>
+            ))}
+          </div>
+          {stijl === 'realistisch' && <span className="noot">Het voorbeeldboek op de site is getekend. In jullie boek worden de platen levensecht.</span>}
         </fieldset>
         <fieldset>
           <legend>Uitvoering</legend>

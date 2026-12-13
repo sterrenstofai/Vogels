@@ -17,7 +17,7 @@ export type Story = {
   beschikbaar: boolean;
   omslag?: string; // plaat voor op de omslag
   voorbeeld?: { naam: string }; // er staat een voorbeeldboek in public/voorbeeld/<slug>/
-  stijl: string; // vaste stijlomschrijving voor alle beelden
+  kleding: string; // wat de hoofdpersoon draagt, tenzij de scène iets anders zegt
   scenes: Scene[];
 };
 
@@ -34,7 +34,7 @@ export const STORIES: Story[] = [
     beschikbaar: true,
     omslag: '/voorbeeld/ruimteschipper/plaat-0.jpg',
     voorbeeld: { naam: 'Sam' },
-    stijl: "Children's picture book illustration, warm hand-painted gouache style with soft shapes and bright friendly colours, never scary. The child wears a white spacesuit with red details unless the scene says otherwise.",
+    kleding: 'The child wears a white spacesuit with red details unless the scene says otherwise.',
     scenes: [
       { tekst: 'Ik ben {naam}. Ik ben ruimteschipper.', beeld: 'Het kind staat trots in een ruimtepak voor een kleine raket in de tuin.', prompt: "the child stands proudly in a white spacesuit, helmet under one arm, in front of a small red rocket in a back garden at sunrise" },
       { tekst: 'Dit is mijn raket. Hij is rood en heel snel.', beeld: 'Een rode raket met ronde raampjes, het kind aait de neus van de raket.', prompt: "a small red rocket with round windows stands in the back garden; the child gently pats the nose of the rocket" },
@@ -61,7 +61,7 @@ export const STORIES: Story[] = [
     accent: '#ff9f1c',
     tags: ['Zee', 'Dieren'],
     beschikbaar: false,
-    stijl: '',
+    kleding: '',
     scenes: [],
   },
   {
@@ -75,7 +75,7 @@ export const STORIES: Story[] = [
     accent: '#ffc2e2',
     tags: ['Natuur', 'Dieren'],
     beschikbaar: false,
-    stijl: '',
+    kleding: '',
     scenes: [],
   },
 ];
@@ -85,3 +85,21 @@ export const vulNaam = (tekst: string, naam: string) => tekst.replaceAll('{naam}
 
 // De platen van het voorbeeldboek. Het kind daarin is verzonnen.
 export const voorbeeldPlaten = (s: Story) => (s.voorbeeld ? s.scenes.map((_, i) => `/voorbeeld/${s.slug}/plaat-${i}.jpg`) : undefined);
+
+// De klant kiest hoe de platen eruitzien. Dit is de opdracht aan het beeldmodel per stijl.
+export type Stijl = 'getekend' | 'realistisch';
+export const STIJLEN: Record<Stijl, { naam: string; uitleg: string; opdracht: string; kind: string }> = {
+  getekend: {
+    naam: 'Getekend',
+    uitleg: 'Een warm geschilderd prentenboek',
+    opdracht: "Children's picture book illustration, warm hand-painted gouache style with soft shapes and bright friendly colours, never scary.",
+    kind: 'Draw the child as an illustrated character that is clearly recognisable as the child in the photo: the same face shape, eyes, nose, hair colour and hairstyle, skin tone and smile.',
+  },
+  realistisch: {
+    naam: 'Realistisch',
+    uitleg: 'Levensecht, als een foto uit een film',
+    opdracht: "Photorealistic, cinematic picture for a children's book, like a still from a warm family film: natural light, real textures, shallow depth of field, friendly and never scary.",
+    kind: 'Show this exact child, true to the photo: the same face, eyes, nose, hair colour and hairstyle, skin tone and smile, at the same age.',
+  },
+};
+export const isStijl = (v: unknown): v is Stijl => v === 'getekend' || v === 'realistisch';

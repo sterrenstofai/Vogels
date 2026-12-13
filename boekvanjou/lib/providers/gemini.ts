@@ -35,8 +35,11 @@ export async function voerUit(jobId: string): Promise<void> {
         signal: AbortSignal.timeout(280_000),
       });
       // Te druk of een storing bij Google: even wachten en opnieuw, hooguit vier keer.
-      if ((res.status === 429 || res.status >= 500) && poging < 4) { await wacht(8000 * (poging + 1)); continue; }
-      if (!res.ok) return void (await klaar({ fout: `Gemini ${res.status}: ${(await res.text()).slice(0, 300)}` }));
+      const melding = res.ok ? '' : (await res.text()).slice(0, 300);
+      // Een limiet van nul betekent dat betaald gebruik niet aan staat: wachten helpt dan niet.
+      const geenTegoed = /free tier|limit: 0|billing/i.test(melding);
+      if ((res.status === 429 || res.status >= 500) && !geenTegoed && poging < 4) { await wacht(8000 * (poging + 1)); continue; }
+      if (!res.ok) return void (await klaar({ fout: geenTegoed ? 'Google staat dit model niet toe zonder betaald gebruik op het project van de sleutel' : `Gemini ${res.status}: ${melding}` }));
       const r = await res.json();
       type Deel = { type?: string; data?: string };
       const delen: Deel[] = (r.steps ?? []).filter((s: { type?: string }) => s.type === 'model_output').flatMap((s: { content?: Deel[] }) => s.content ?? []);

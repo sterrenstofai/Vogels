@@ -10,10 +10,12 @@
 import sharp from 'sharp';
 import { leesJob, newId, opNetlify, wisJob, zetJob } from '../store';
 import { voerUit, type GeminiTaak } from './gemini';
+import { STIJLEN, type Stijl } from '../stories';
 
 export type ImageJob = {
   prompt: string;
-  stijl: string;
+  stijl: Stijl;
+  kleding: string;
   pagina: number;
   naam: string;
   orderId: string;
@@ -78,13 +80,15 @@ const testProvider: ImageProvider = {
   },
 };
 
-export function bouwPrompt(job: Pick<ImageJob, 'prompt' | 'stijl' | 'referenties'>) {
-  const tweede = job.referenties.length > 1;
+export function bouwPrompt(job: Pick<ImageJob, 'prompt' | 'stijl' | 'kleding' | 'referenties'>) {
+  const st = STIJLEN[job.stijl];
   return [
-    job.stijl,
+    st.opdracht,
+    job.kleding,
     'The first reference image is a photo of the child who is the main character.',
-    tweede ? 'The second reference image is an earlier illustration from the same book: use exactly its illustration style and the same illustrated character.' : '',
-    'Draw the child as an illustrated character that is clearly recognisable as the child in the photo: the same face shape, eyes, nose, hair colour and hairstyle, skin tone and smile. Do not copy the clothes or the background of the photo.',
+    job.referenties.length > 1 ? 'The second reference image is an earlier picture from the same book: use exactly its visual style and the same child.' : '',
+    st.kind,
+    'Do not copy the clothes or the background of the photo.',
     `Scene: ${job.prompt}.`,
     'Full square composition, the child\'s face clearly visible. No text, no letters, no captions in the image.',
   ].filter(Boolean).join(' ');

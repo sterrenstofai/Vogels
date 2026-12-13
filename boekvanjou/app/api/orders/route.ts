@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getStory } from '@/lib/stories';
+import { getStory, isStijl } from '@/lib/stories';
 import type { Format } from '@/lib/pricing';
 import { newId, saveOrder, type Order } from '@/lib/store';
 import { magDoor } from '@/lib/limiet';
@@ -29,6 +29,7 @@ export async function POST(req: Request) {
     aantal: 1,
     childName,
     opdracht,
+    stijl: isStijl(b.stijl) ? b.stijl : 'getekend',
     email: '',
     shipping: { naam: '', straat: '', postcode: '', plaats: '', land: 'NL' },
     totaalCents: 0,

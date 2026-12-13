@@ -17,6 +17,7 @@ export type Order = {
   aantal: number;
   childName: string;
   opdracht: string;
+  stijl?: 'getekend' | 'realistisch'; // ontbreekt bij oudere bestellingen: dan getekend
   email: string;
   shipping: { naam: string; straat: string; postcode: string; plaats: string; land: string };
   totaalCents: number;
