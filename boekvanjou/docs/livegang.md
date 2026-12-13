@@ -24,7 +24,11 @@ Doe ze in deze volgorde en probeer na elke stap één bestelling.
 - Eerst de testsleutel in `MOLLIE_API_KEY`, dan de echte.
 - Controleer: betalen, terugkomen op de fotopagina, en terugbetalen vanuit het beheer.
 
-## 4. Platen (Higgsfield)
+## 4. Platen (Google Gemini; Higgsfield is reserve)
+
+- Sleutel van aistudio.google.com in `GEMINI_API_KEY`, met betaald gebruik aan op het project van de sleutel. Model: Nano Banana 3.
+- De rest van dit hoofdstuk gaat over de reserve.
+
 
 - API-sleutel maken op console.higgsfield.ai en saldo storten. Dit is een ander saldo dan de credits in je abonnement.
 - `HIGGSFIELD_KEY_ID` en `HIGGSFIELD_KEY_SECRET` invullen.
@@ -38,7 +42,16 @@ Doe ze in deze volgorde en probeer na elke stap één bestelling.
 - Stel in Gelato een melding in naar `/api/webhooks/gelato?s=<DRUKKER_WEBHOOK_SECRET>`, zodat de volgcode vanzelf bij de klant komt. Tot dat werkt kun je de volgcode in het beheer invullen.
 - Een tweede drukker toevoegen is één blok code in `lib/providers/print.ts`; de goedkoopste offerte wint dan vanzelf.
 
-## 6. Voor de winkel opengaat
+## 6. Advertenties (Meta)
+
+- Het beheer telt zelf bezoek en bestellingen per bron, zonder cookies. Dat werkt al zonder koppeling.
+- Voor uitgaven, pauzeren en budgetten: maak in Meta Business een systeemgebruiker met een token met het recht `ads_management`, en zet `META_ADS_TOKEN` en `META_AD_ACCOUNT` in de instellingen.
+- Zet in elke advertentie het adres met `?utm_source=meta&utm_campaign={{campaign.id}}`. Zonder dat kan het beheer een bestelling niet aan een campagne koppelen.
+- Budget bijstellen werkt alleen bij campagnes met het budget op campagneniveau.
+- Automatisch bijsturen staat standaard uit. Zet het pas aan nadat je een week met de hand hebt gestuurd en het advies vertrouwt; stel eerst het hoogste dagbudget in.
+- De koppeling is geschreven naar de documentatie van Meta en getest tegen een nagemaakte dienst, nog niet met een echt advertentieaccount. Nieuwe advertenties maken gaat nog in Meta zelf.
+
+## 7. Voor de winkel opengaat
 
 - De echte tekst van het boekje in `lib/stories.ts` zetten, met per plaat een beeldopdracht, en het voorbeeldboek opnieuw laten maken.
 - Bedrijfsgegevens invullen in de privacytekst en de voorwaarden, en beide laten nakijken. Met de beelddienst, de drukker, Mollie en Resend een verwerkersovereenkomst sluiten; foto's van kinderen zijn gevoelig.

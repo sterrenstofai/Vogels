@@ -12,7 +12,7 @@ export default async function Mail() {
   return (
     <main className="pagina">
       <div className="wrap" style={{ maxWidth: 760 }}>
-        <nav className="beheernav" aria-label="Beheer"><Link href="/beheer">Bestellingen</Link><strong>Mail</strong></nav>
+        <nav className="beheernav" aria-label="Beheer"><Link href="/beheer">Overzicht</Link><Link href="/beheer/bestellingen">Bestellingen</Link><strong>Mail</strong></nav>
         <div className="stel" style={{ marginBottom: 20 }}>
           <h1>Mail.</h1>
           <p>{mailMode() === 'test' ? 'Er is nog geen maildienst ingesteld. Deze berichten zijn klaargezet maar niet verstuurd.' : 'De laatste berichten aan klanten.'}</p>

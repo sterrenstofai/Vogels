@@ -62,6 +62,7 @@ export async function advance(order: Order): Promise<Order> {
       continue;
     }
     p.status = 'running'; p.attempts++; bezig++;
+    order.platenGemaakt = (order.platenGemaakt ?? 0) + 1;
   }
 
   if (order.pages.every((p) => p.status === 'done')) order.status = 'review';

@@ -33,6 +33,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (order.status !== 'paid') return NextResponse.json({ fout: 'Voor deze bestelling is al een foto gebruikt.' }, { status: 409 });
     await putFile(id, 'foto.jpg', jpg);
     order.hasPhoto = true;
+    order.fotoAt = new Date().toISOString();
     order.refKey = newId();
     order.consentAt = new Date().toISOString();
     order.status = 'generating';

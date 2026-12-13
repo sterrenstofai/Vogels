@@ -8,7 +8,7 @@ export const BTW = 0.09; // gedrukte boeken vallen in Nederland onder het lage t
 export const AANNAMES = {
   paginas: 30,
   beelden: 12, // platen per boek; de omslag gebruikt de eerste plaat
-  kostenPerBeeld: 0.12, // ruim geschat; hangt af van model en resolutie
+  kostenPerBeeld: 0.05, // Nano Banana 3 op drukformaat, volgens de prijspagina van Google
   herkansingen: 1.4, // mislukte platen en de drie herkansingen van de klant
   druk: { hardcover: 13.5, softcover: 7.5 } as Record<Format, number>,
   verzendingNL: 4.5, // inkoop bij de drukker

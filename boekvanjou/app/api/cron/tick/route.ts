@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { checkPayment } from '@/lib/orders';
 import { advance } from '@/lib/pipeline';
+import { vatSamen } from '@/lib/meten';
+import { stuurAutomatisch } from '@/lib/sturen';
 import { deleteFile, deleteFiles, deleteOrder, getOrder, listAllOrders, ruimRecordsOp, saveOrder, alsVrij } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -37,5 +39,7 @@ export async function GET(req: Request) {
     }
   }
   await ruimRecordsOp();
-  return NextResponse.json(uit);
+  await vatSamen().catch((e) => console.error('[tick] samenvatten', e));
+  const bijgestuurd = await stuurAutomatisch().catch((e) => { console.error('[tick] sturen', e); return 0; });
+  return NextResponse.json({ ...uit, bijgestuurd });
 }

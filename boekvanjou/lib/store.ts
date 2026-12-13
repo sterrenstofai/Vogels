@@ -36,6 +36,9 @@ export type Order = {
   track?: { code: string; url?: string };
   shippedAt?: string;
   refundedAt?: string;
+  herkomst?: { bron: string; campagne: string }; // via welke advertentie of site de klant kwam
+  fotoAt?: string;
+  platenGemaakt?: number; // aantal aanvragen aan de beelddienst, voor de kosten
   gemaild?: string[]; // welke berichten al verstuurd zijn, zodat niets dubbel gaat
   error?: string;
 };
@@ -131,6 +134,26 @@ const jobKey = (naam: string) => { if (!JOB.test(naam)) throw new Error('ongeldi
 export const zetJob = (naam: string, data: Buffer | string) => kv().set(jobKey(naam), data);
 export const leesJob = (naam: string) => kv().get(jobKey(naam)).catch(() => null);
 export const wisJob = (naam: string) => kv().del(jobKey(naam)).catch(() => {});
+
+// ---- metingen: losse gebeurtenissen per dag, later samengevat tot één telling per dag ----
+const DAG = /^\d{4}-\d{2}-\d{2}$/;
+export type Meting = { stap: string; bron: string; campagne: string };
+export const logMeting = (dag: string, m: Meting) => kv().set(`events/${dag}/${randomBytes(8).toString('hex')}.json`, JSON.stringify(m));
+export async function leesMetingen(dag: string): Promise<Meting[]> {
+  if (!DAG.test(dag)) return [];
+  const keys = await kv().list(`events/${dag}/`);
+  const uit = await Promise.all(keys.map(async (k) => { try { return JSON.parse((await kv().get(k))!.toString('utf8')) as Meting; } catch { return null; } }));
+  return uit.filter((m): m is Meting => !!m);
+}
+export async function wisMetingen(dag: string) { if (DAG.test(dag)) for (const k of await kv().list(`events/${dag}/`)) await kv().del(k); }
+export async function leesDocument<T>(naam: string): Promise<T | null> {
+  if (!/^(stats\/\d{4}-\d{2}-\d{2}|instellingen|adslog)$/.test(naam)) throw new Error('ongeldig pad');
+  try { const d = await kv().get(`${naam}.json`); return d ? (JSON.parse(d.toString('utf8')) as T) : null; } catch { return null; }
+}
+export async function zetDocument(naam: string, data: unknown) {
+  if (!/^(stats\/\d{4}-\d{2}-\d{2}|instellingen|adslog)$/.test(naam)) throw new Error('ongeldig pad');
+  await kv().set(`${naam}.json`, JSON.stringify(data));
+}
 
 // ---- losse gegevens: inloglinks, sessies en verstuurde mail ----
 type Soort = 'logins' | 'sessions';

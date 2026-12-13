@@ -4,6 +4,7 @@ import type { Format } from '@/lib/pricing';
 import { newId, saveOrder, type Order } from '@/lib/store';
 import { magDoor } from '@/lib/limiet';
 import { drukbaar, nietDrukbaar } from '@/lib/letters';
+import { herkomst } from '@/lib/meten';
 
 const tekst = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -30,6 +31,7 @@ export async function POST(req: Request) {
     childName,
     opdracht,
     stijl: isStijl(b.stijl) ? b.stijl : 'getekend',
+    herkomst: herkomst(b.herkomst),
     email: '',
     shipping: { naam: '', straat: '', postcode: '', plaats: '', land: 'NL' },
     totaalCents: 0,

@@ -5,6 +5,7 @@ import './globals.css';
 import { testversie } from '@/lib/stand';
 import { STORIES } from '@/lib/stories';
 import { opties } from '@/lib/opties';
+import { Meet } from '@/components/Meet';
 import { MERK } from '@/lib/merk';
 
 export const metadata: Metadata = {
@@ -37,6 +38,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           </div>
         </header>
         {children}
+        <Meet />
         <footer>
           <div className="wrap">
             <span>© 2026 {MERK}</span>

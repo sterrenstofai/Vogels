@@ -361,3 +361,24 @@ pre.mailtekst { white-space: pre-wrap; font: inherit; font-size: .88rem; color: 
 }
 .proefmelding { background: #fff6d6; color: #5c4400; border-radius: 14px; padding: 12px 16px; font-size: .9rem; max-width: 560px; margin: 0 auto; text-align: left; }
 [data-kleur=pastel] .proefmelding { background: rgba(255, 246, 214, .85); }
+
+/* beheer: overzicht */
+.periode { display: flex; gap: 4px; background: var(--mist); border-radius: 999px; padding: 4px; font-size: .82rem; }
+.periode a { padding: 6px 14px; border-radius: 999px; color: var(--inkt); }
+.periode a:hover { text-decoration: none; background: rgba(0, 0, 0, .05); }
+.periode a[aria-current] { background: var(--inkt); color: #fff; }
+.trechter { display: grid; gap: 8px; }
+.trechter > div { display: grid; grid-template-columns: 170px 1fr 54px 54px; gap: 12px; align-items: center; font-size: .9rem; }
+.trechter .staaf { height: 22px; background: var(--mist); border-radius: 6px; overflow: hidden; }
+.trechter .staaf i { display: block; height: 100%; background: var(--inkt); border-radius: 6px; }
+.trechter b { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.trechter em { text-align: right; font-style: normal; color: var(--grijs); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.dagen { display: flex; align-items: flex-end; gap: 3px; height: 140px; border-bottom: 1px solid var(--lijn); }
+.dagen > div { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.dagen i { display: block; width: 100%; min-height: 1px; background: var(--inkt); border-radius: 3px 3px 0 0; }
+.actielijst { list-style: none; margin: 0; padding: 0; font-size: .92rem; }
+.actielijst li { display: flex; justify-content: space-between; gap: 20px; padding: 10px 0; border-top: 1px solid var(--lijn); flex-wrap: wrap; }
+.actielijst li span { color: var(--grijs); }
+.stuur { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: end; }
+.stuur .vink, .stuur .knop2, .stuur .noot { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 620px) { .trechter > div { grid-template-columns: 1fr 44px 44px; } .trechter .staaf { grid-column: 1 / -1; order: 3; height: 10px; } }

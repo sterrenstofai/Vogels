@@ -12,7 +12,12 @@ const POORT = Number(process.env.NEP_POORT) || 4010;
 const ik = `http://localhost:${POORT}`;
 const plaat = readFileSync(new URL('../public/voorbeeld/ruimteschipper/plaat-0.jpg', import.meta.url));
 const beelden = new Map(), betalingen = new Map();
-export const log = { higgsfield: [], gemini: [], mail: [], gelato: [], druk429: 0 };
+export const log = { higgsfield: [], gemini: [], mail: [], gelato: [], meta: [], druk429: 0 };
+const campagnes = [
+  { id: '120000000001', name: 'Ruimteschipper voor ouders', status: 'ACTIVE', budget: 1500, spend: '20.00' },
+  { id: '120000000002', name: 'Cadeau van opa en oma', status: 'ACTIVE', budget: 1000, spend: '15.00' },
+  { id: '120000000003', name: 'Brede doelgroep', status: 'ACTIVE', budget: 2000, spend: '40.00' },
+];
 let teller = 0;
 
 const lees = (req) => new Promise((r) => { let d = ''; req.on('data', (c) => (d += c)); req.on('end', () => r(d)); });
@@ -50,6 +55,18 @@ http.createServer(async (req, res) => {
     log.gemini.push({ model: b.model, beelden: beelden.map((x) => `${x.mime_type} ${Math.round((x.data || '').length * 0.75 / 1024)} kB`), formaat: b.response_format, tekst: (b.input || []).find((x) => x.type === 'text')?.text });
     await new Promise((r) => setTimeout(r, 2500));
     return json(res, 200, { id: 'int' + teller, steps: [{ type: 'model_output', content: [{ type: 'image', mime_type: 'image/jpeg', data: plaat.toString('base64') }] }] });
+  }
+
+  // ---- Meta advertenties ----
+  if (u.pathname === '/act_123/campaigns') return json(res, 200, { data: campagnes.map((c) => ({ id: c.id, name: c.name, effective_status: c.status, daily_budget: String(c.budget) })) });
+  if (u.pathname === '/act_123/insights') return json(res, 200, { data: campagnes.map((c) => ({ campaign_id: c.id, spend: c.spend, impressions: '4200', clicks: '120' })) });
+  const camp = campagnes.find((c) => u.pathname === '/' + c.id);
+  if (camp && req.method === 'POST') {
+    const f = new URLSearchParams(body);
+    if (f.get('status')) camp.status = f.get('status');
+    if (f.get('daily_budget')) camp.budget = Number(f.get('daily_budget'));
+    log.meta.push(Object.fromEntries(f));
+    return json(res, 200, { success: true });
   }
 
   // ---- Mollie ----

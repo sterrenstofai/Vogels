@@ -19,7 +19,7 @@ export default async function Bestelling({ params }: { params: Promise<{ id: str
   return (
     <main className="pagina">
       <div className="wrap" style={{ maxWidth: 900 }}>
-        <nav className="beheernav" aria-label="Beheer"><Link href="/beheer">‹ Bestellingen</Link></nav>
+        <nav className="beheernav" aria-label="Beheer"><Link href="/beheer/bestellingen">‹ Bestellingen</Link></nav>
         <div className="stel" style={{ marginBottom: 30 }}>
           <span className={`label ${STATUS[o.status][1]}`}>{STATUS[o.status][0]}</span>
           <h1>{story.titel} voor {o.childName}</h1>
@@ -37,6 +37,8 @@ export default async function Bestelling({ params }: { params: Promise<{ id: str
             <dt>Klant</dt><dd>{o.email || '—'}</dd>
             <dt>Bezorgen</dt><dd>{o.shipping.naam ? `${o.shipping.naam}, ${o.shipping.straat}, ${o.shipping.postcode} ${o.shipping.plaats}, ${o.shipping.land}` : '—'}</dd>
             <dt>Uitvoering</dt><dd>{o.aantal} × {o.format === 'hardcover' ? 'harde kaft' : 'zachte kaft'}</dd>
+            <dt>Stijl</dt><dd>{o.stijl ?? 'getekend'}</dd>
+            <dt>Gekomen via</dt><dd>{o.herkomst ? [o.herkomst.bron, o.herkomst.campagne].filter(Boolean).join(' · ') : '—'}</dd>
             <dt>Opdracht voorin</dt><dd>{o.opdracht || '—'}</dd>
             <dt>Gemaakt</dt><dd>{moment(o.createdAt)}</dd>
             <dt>Betaald</dt><dd>{moment(o.paidAt)}{o.paymentId ? ` (${o.paymentId})` : ''}</dd>

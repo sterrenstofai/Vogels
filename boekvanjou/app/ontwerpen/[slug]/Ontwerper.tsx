@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Boek } from '@/components/Cover';
 import { STIJLEN, vulNaam, type Stijl, type Story } from '@/lib/stories';
 import { PRIJZEN, euro, type Format } from '@/lib/pricing';
+import { leesHerkomst } from '@/components/Meet';
 
 export function Ontwerper({ story }: { story: Story }) {
   const [naam, setNaam] = useState('');
@@ -17,7 +18,7 @@ export function Ontwerper({ story }: { story: Story }) {
     e.preventDefault();
     setFout(''); setBezig(true);
     try {
-      const res = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ storySlug: story.slug, childName: naam, opdracht, format, stijl }) });
+      const res = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ storySlug: story.slug, childName: naam, opdracht, format, stijl, herkomst: leesHerkomst() }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.fout);
       window.location.href = `/voorbeeld/${data.id}`;
