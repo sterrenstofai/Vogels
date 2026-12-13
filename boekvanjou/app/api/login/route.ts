@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { newId, putRecord } from '@/lib/store';
 import { mailInloglink, mailMode } from '@/lib/mail';
 import { magDoor } from '@/lib/limiet';
+import { beheerders } from '@/lib/auth';
 
 // Vraagt een inloglink aan. Het antwoord verraadt niet of er bestellingen bij dit adres horen.
 export async function POST(req: Request) {
@@ -15,5 +16,6 @@ export async function POST(req: Request) {
   const link = `${site}/api/login/${token}`;
   await mailInloglink(email, link);
   // Zolang er geen maildienst is ingesteld, tonen we de link op het scherm.
-  return NextResponse.json(mailMode() === 'test' ? { ok: true, testLink: `/api/login/${token}` } : { ok: true });
+  // Een beheerder krijgt de link nooit op het scherm: anders kon iedereen die het adres kent in het beheer.
+  return NextResponse.json(mailMode() === 'test' && !beheerders().includes(email) ? { ok: true, testLink: `/api/login/${token}` } : { ok: true });
 }

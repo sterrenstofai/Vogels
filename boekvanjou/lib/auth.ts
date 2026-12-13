@@ -11,6 +11,8 @@ export async function currentEmail(): Promise<string | null> {
 }
 
 // Beheerders staan in ADMIN_EMAILS (door komma's gescheiden). Zonder die instelling is er geen beheer.
+export const beheerders = () => (process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((e) => e.trim()).filter(Boolean);
+
 export async function adminEmail(): Promise<string | null> {
   const email = await currentEmail();
   const lijst = (process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((e) => e.trim()).filter(Boolean);
