@@ -10,8 +10,8 @@ export const AANNAMES = {
   beelden: 12, // platen per boek; de omslag gebruikt de eerste plaat
   kostenPerBeeld: 0.05, // Nano Banana 3 op drukformaat, volgens de prijspagina van Google
   herkansingen: 1.4, // mislukte platen en de drie herkansingen van de klant
-  druk: { hardcover: 13.5, softcover: 7.5 } as Record<Format, number>,
-  verzendingNL: 4.5, // inkoop bij de drukker
+  druk: { hardcover: 15.46, softcover: 11.72 } as Record<Format, number>, // offerte Gelato, 30 bladzijden, december 2026
+  verzendingNL: 5.52, // goedkoopste verzending van Gelato naar NL voor de harde kaft (zachte kaft: 4,69)
   betaalkosten: 0.35, // iDEAL via Mollie, per transactie
   platform: 0.3, // hosting, opslag, e-mail per bestelling
   reserve: 0.05, // deel van de omzet voor herdrukken en klantenservice

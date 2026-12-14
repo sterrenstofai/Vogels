@@ -2,17 +2,18 @@
 // Bij het versturen vragen we alle drukkers om een prijs en kiezen de goedkoopste.
 // Zonder sleutels doen twee testdrukkers mee; er wordt dan niets gedrukt.
 //
-// Let op: de Gelato-koppeling is geschreven naar hun documentatie (Order API v4)
-// en nog niet tegen een echt account getest.
+// Gelato: productcodes, omslagmaten en offertes zijn getest tegen het echte account.
+// Bestellingen gaan als concept naar Gelato (GELATO_ORDER_TYPE=draft, de standaard) tot
+// het proefboek is goedgekeurd; zet het daarna op `order`.
 import { getFile, putFile, type Order } from '../store';
 import { bouwOmslag, voegSamen, type OmslagMaten } from '../pdf';
 import { getStory } from '../stories';
 
-export type Offerte = { drukker: string; drukCents: number; verzendCents: number; werkdagen: number };
+export type Offerte = { drukker: string; drukCents: number; verzendCents: number; werkdagen: number; methode?: string };
 export interface Drukker {
   naam: string;
   offerte(order: Order, paginas: number): Promise<Offerte | null>;
-  bestel(order: Order, paginas: number): Promise<string>;
+  bestel(order: Order, paginas: number, offerte: Offerte): Promise<string>;
 }
 
 const G_ORDER = () => (process.env.GELATO_ORDER_API || 'https://order.gelatoapis.com').replace(/\/$/, '');
@@ -29,11 +30,14 @@ const testdrukker = (naam: string, hard: number, zacht: number, verzend: number,
   },
 });
 
-const gelatoProduct = (order: Order) => {
-  const uid = order.format === 'hardcover' ? process.env.GELATO_PRODUCT_UID_HARDCOVER : process.env.GELATO_PRODUCT_UID_SOFTCOVER;
-  if (!uid) throw new Error('GELATO_PRODUCT_UID ontbreekt voor ' + order.format);
-  return uid;
+// Vierkant fotoboek 200 × 200 mm, 170 grams zijdemat papier, mat gelamineerd. Uit de catalogus van Gelato.
+const GELATO_PRODUCT = {
+  hardcover: 'photobooks-hardcover_pf_200x200-mm-8x8-inch_pt_170-gsm-65lb-coated-silk_cl_4-4_ccl_4-4_bt_glued-left_ct_matt-lamination_prt_1-0_cpt_130-gsm-65-lb-cover-coated-silk_ver',
+  softcover: 'photobooks-softcover_pf_200x200-mm-8x8-inch_pt_170-gsm-65lb-coated-silk_cl_4-4_ccl_4-4_bt_glued-left_ct_matt-lamination_prt_1-0_cpt_250-gsm-100-lb-cover-coated-silk_ver',
 };
+const gelatoProduct = (order: Order) =>
+  (order.format === 'hardcover' ? process.env.GELATO_PRODUCT_UID_HARDCOVER : process.env.GELATO_PRODUCT_UID_SOFTCOVER) || GELATO_PRODUCT[order.format];
+export const gelatoConcept = () => (process.env.GELATO_ORDER_TYPE || 'draft') !== 'order';
 
 // Gelato rekent de omslagmaten per product en aantal bladzijden uit. Kloppen de
 // velden niet met wat we verwachten, dan stoppen we: liever geen bestelling dan een scheve omslag.
@@ -80,9 +84,9 @@ const gelato: Drukker = {
     const verzend = q?.shipmentMethods?.slice().sort((x: { price: number }, y: { price: number }) => x.price - y.price)[0];
     if (!q || !verzend) return null;
     const druk = q.products.reduce((s: number, p: { price: number }) => s + p.price, 0);
-    return { drukker: 'gelato', drukCents: Math.round(druk * 100), verzendCents: Math.round(verzend.price * 100), werkdagen: verzend.maxDeliveryDays ?? 7 };
+    return { drukker: 'gelato', drukCents: Math.round(druk * 100), verzendCents: Math.round(verzend.price * 100), werkdagen: verzend.maxDeliveryDays ?? 7, methode: verzend.shipmentMethodUid };
   },
-  async bestel(order, paginas) {
+  async bestel(order, paginas, offerte) {
     // Gelato wil één bestand: omslag, leeg schutblad, binnenwerk, leeg schutblad.
     const [binnen, plaat] = await Promise.all([getFile(order.id, 'boek.pdf'), getFile(order.id, 'pagina-0.jpg')]);
     if (!binnen || !plaat) throw new Error('drukbestand ontbreekt');
@@ -91,7 +95,7 @@ const gelato: Drukker = {
     const res = await fetch(`${G_ORDER()}/v4/orders`, {
       method: 'POST',
       headers: { 'X-API-KEY': process.env.GELATO_API_KEY!, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orderType: 'order', shipmentMethodUid: 'standard', ...gelatoBody(order, paginas) }),
+      body: JSON.stringify({ orderType: gelatoConcept() ? 'draft' : 'order', ...(offerte.methode ? { shipmentMethodUid: offerte.methode } : {}), ...gelatoBody(order, paginas) }),
     });
     if (!res.ok) throw new Error(`Gelato ${res.status}: ${await res.text()}`);
     return (await res.json()).id;
@@ -115,6 +119,6 @@ export async function offertes(order: Order, paginas: number): Promise<Offerte[]
 export async function placePrintOrder(order: Order, paginas: number): Promise<{ id: string; offerte: Offerte }> {
   const [beste] = await offertes(order, paginas);
   if (!beste) throw new Error('geen enkele drukker gaf een offerte');
-  const id = await drukkers().find((d) => d.naam === beste.drukker)!.bestel(order, paginas);
+  const id = await drukkers().find((d) => d.naam === beste.drukker)!.bestel(order, paginas, beste);
   return { id, offerte: beste };
 }

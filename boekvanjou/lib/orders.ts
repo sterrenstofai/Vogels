@@ -52,7 +52,7 @@ export function stand(order: Order): { stap: number; tekst: string; actie: strin
     case 'paid': return { stap: 1, tekst: 'Betaald. Stuur nu de foto in.', actie: 'Stuur de foto in' };
     case 'generating': return { stap: 2, tekst: 'We maken de platen.', actie: 'Bekijk de voortgang' };
     case 'review': return { stap: 3, tekst: 'Klaar om na te kijken.', actie: 'Kijk het boek na' };
-    case 'printing': return { stap: 4, tekst: 'Bij de drukker. Drukken en bezorgen duurt ongeveer een week.', actie: 'Bekijk je bestelling' };
+    case 'printing': return { stap: 4, tekst: 'Bij de drukker. Drukken en bezorgen duurt ongeveer anderhalve week.', actie: 'Bekijk je bestelling' };
     case 'shipped': return { stap: 5, tekst: order.track?.code ? `Onderweg. Volgcode: ${order.track.code}` : 'Onderweg naar jou.', actie: 'Bekijk je bestelling' };
     case 'refunded': return { stap: -1, tekst: 'Terugbetaald.', actie: 'Bekijk' };
     case 'failed': return { stap: 2, tekst: 'Er ging iets mis. We kijken ernaar.', actie: 'Bekijk' };

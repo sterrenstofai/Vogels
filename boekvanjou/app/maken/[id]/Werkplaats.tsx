@@ -140,7 +140,7 @@ export function Werkplaats({ id }: { id: string }) {
           <h1>{v.status === 'shipped' ? 'Het boek is onderweg.' : 'Het boek is naar de drukker.'}</h1>
           <p>{v.status === 'shipped'
             ? (v.track?.code ? `De volgcode is ${v.track.code}.` : `Het boek van ${v.childName} is verstuurd.`)
-            : `Over ongeveer een week valt het boek van ${v.childName} op de mat. De foto hebben we verwijderd.`}</p>
+            : `Over ongeveer anderhalve week valt het boek van ${v.childName} op de mat. De foto hebben we verwijderd.`}</p>
         </div>
         <Bladerboek story={getStory(v.storySlug)!} naam={v.childName} bladen={boekBladen(getStory(v.storySlug)!, v.childName, v.opdracht)} platen={v.pages.map((_, i) => src(i))} />
         <div className="acties">

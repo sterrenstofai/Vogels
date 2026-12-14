@@ -24,7 +24,7 @@ export default function Voorwaarden() {
         <p>Lukt het ons niet om platen te maken waarop je kind herkenbaar is, dan krijg je je geld terug.</p>
 
         <h2>Bezorgen</h2>
-        <p>We bezorgen in Nederland en België. Drukken en bezorgen duurt gewoonlijk ongeveer een week na jouw akkoord, en uiterlijk 30 dagen. Duurt het langer, dan mag je de bestelling kosteloos annuleren.</p>
+        <p>We bezorgen in Nederland en België. Drukken en bezorgen duurt gewoonlijk anderhalve week na jouw akkoord, en uiterlijk 30 dagen. Duurt het langer, dan mag je de bestelling kosteloos annuleren.</p>
 
         <h2>Niet goed</h2>
         <p>Is het boek beschadigd of verkeerd gedrukt, stuur ons dan binnen 14 dagen na ontvangst een foto. We sturen kosteloos een nieuw boek of betalen je terug, wat jij wilt. Je wettelijke rechten bij een ondeugdelijk product blijven altijd gelden.</p>

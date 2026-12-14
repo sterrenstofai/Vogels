@@ -29,7 +29,7 @@ const VRAGEN = [
   ['Waarom betaal ik eerst?', 'Elke plaat wordt speciaal voor jouw kind gemaakt, en dat kost ons per boek geld. Door eerst af te rekenen blijft de prijs voor iedereen laag. Je ziet het hele boek voordat het wordt gedrukt en kunt drie platen opnieuw laten maken.'],
   ['Wat voor foto heb ik nodig?', 'Een scherpe foto van voren, bij daglicht, zonder pet of zonnebril, met alleen jouw kind erop.'],
   ['Wat gebeurt er met de foto?', 'We gebruiken de foto alleen voor dit ene boek. Zodra het boek naar de drukker gaat, verwijderen we hem.'],
-  ['Hoe snel heb ik het boek in huis?', 'De platen zijn in een paar minuten klaar. Drukken en bezorgen duurt daarna ongeveer een week.'],
+  ['Hoe snel heb ik het boek in huis?', 'De platen zijn in een paar minuten klaar. Drukken en bezorgen duurt daarna ongeveer anderhalve week.'],
   ['Kan ik het boek terugsturen?', 'Het boek wordt speciaal voor jou gemaakt en kan daarom niet retour. Is er iets mis met de druk of de bezorging, dan maken we kosteloos een nieuw boek.'],
 ];
 
@@ -81,7 +81,7 @@ export default async function Home() {
             </div>
             <div className="tegel t2 op">
               <h3>Een echt boek.</h3>
-              <p>Vierkant, stevig gedrukt en thuisbezorgd in ongeveer een week.</p>
+              <p>Vierkant, stevig gedrukt en thuisbezorgd in ongeveer anderhalve week.</p>
               <div className="groot">20<small>× 20 cm</small></div>
             </div>
           </div>
@@ -144,7 +144,7 @@ export default async function Home() {
 
       <section style={{ paddingTop: 0 }}>
         <div className="wrap kop midden op" style={{ marginBottom: 0 }}>
-          <h2>Over een week op de mat.</h2>
+          <h2>Binnen twee weken op de mat.</h2>
           <div className="cta" style={{ marginTop: 30 }}><Link className="btn" href={`/ontwerpen/${eerste.slug}`}>Maak jullie boek</Link></div>
         </div>
       </section>

@@ -37,10 +37,12 @@ Doe ze in deze volgorde en probeer na elke stap één bestelling.
 
 ## 5. Drukker (Gelato)
 
-- Account maken en in de productcatalogus het vierkante fotoboek van 20 × 20 cm opzoeken, harde en zachte kaft. De product-uid's gaan in `GELATO_PRODUCT_UID_HARDCOVER` en `GELATO_PRODUCT_UID_SOFTCOVER`.
-- Bestel eerst één boek voor jezelf. Kijk naar de snijranden, de rug en of de titel goed op de omslag staat. Dit deel is het minst zeker: de vorm van Gelato's antwoord op offerte en omslagmaten heb ik moeten aannemen.
-- Stel in Gelato een melding in naar `/api/webhooks/gelato?s=<DRUKKER_WEBHOOK_SECRET>`, zodat de volgcode vanzelf bij de klant komt. Tot dat werkt kun je de volgcode in het beheer invullen.
-- Een tweede drukker toevoegen is één blok code in `lib/providers/print.ts`; de goedkoopste offerte wint dan vanzelf.
+- Gekoppeld: `GELATO_API_KEY` staat in Netlify. Productcodes, omslagmaten en offertes zijn getest tegen het echte account (december 2026).
+- Het boek: vierkant fotoboek 200 × 200 mm, 30 bladzijden, harde of zachte kaft. De productcodes staan in `lib/providers/print.ts`.
+- Prijs naar NL volgens de offerte: harde kaft € 15,46 plus € 5,52 verzending (DHL, 7 tot 9 dagen, gedrukt in Duitsland); zachte kaft € 11,72 plus € 4,69 (8 tot 11 dagen, Polen).
+- Een volledige testbestelling kwam als concept bij Gelato aan; Gelato verwerkte het drukbestand zonder opmerkingen en maakte er een voorbeeld van.
+- Bestellingen gaan als **concept** naar Gelato zolang `GELATO_ORDER_TYPE` niet op `order` staat: er wordt dan niets gedrukt of betaald. Zet het pas op `order` na het goedkeuren van het proefboek.
+- Nog doen: één echt proefboek laten drukken en nakijken (snijranden, rug, kleuren); een melding van Gelato instellen naar `/api/webhooks/gelato?s=<DRUKKER_WEBHOOK_SECRET>` voor de volgcode, en die melding met een echte zending controleren.
 
 ## 6. Advertenties (Meta)
 

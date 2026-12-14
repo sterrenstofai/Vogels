@@ -104,9 +104,14 @@ export async function bouwOmslag(opts: { titel: string; naam: string; plaat: Buf
   const PX = 2400;
   const sluier = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${PX}" height="${PX}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05071a" stop-opacity=".88"/><stop offset=".42" stop-color="#05071a" stop-opacity="0"/></linearGradient></defs><rect width="${PX}" height="${PX}" fill="url(#g)"/></svg>`);
   const voor = await sharp(opts.plaat).resize(PX, PX, { fit: 'cover' }).composite([{ input: sluier }]).jpeg({ quality: 90 }).toBuffer();
+  // De plaat staat gecentreerd op de zichtbare voorkant en loopt door tot de randen van het vel
+  // (afloop, of bij een harde kaft de omslag om het karton). Rug en scharnier blijven donker.
   const vx = mt.voor.x * MM;
-  const zijde = Math.max(B - vx, H);
-  page.drawImage(await pdf.embedJpg(voor), { x: vx, y: (H - zijde) / 2, width: zijde, height: zijde });
+  const midden = (mt.voor.x + mt.voor.b / 2) * MM;
+  const zijde = Math.max(2 * (B - midden), H);
+  page.drawImage(await pdf.embedJpg(voor), { x: midden - zijde / 2, y: (H - zijde) / 2, width: zijde, height: zijde });
+  const rugX = Math.min(mt.rug.x * MM, midden - zijde / 2);
+  if (rugX < vx) page.drawRectangle({ x: rugX, y: 0, width: vx - rugX, height: H, color: rgb(0.02, 0.027, 0.1) });
   const marge = 16 * MM;
   const top = H - mt.voor.y * MM - marge;
   const tt = regels(opts.titel, vet, 44, mt.voor.b * MM - 2 * marge);
