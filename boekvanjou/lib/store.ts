@@ -84,10 +84,7 @@ function blobs(): KV {
     async get(key) {
       const st = await store();
       if (!(await st.list({ prefix: key })).blobs.some((b) => b.key === key)) return null;
-      const d = await Promise.race([
-        st.get(key, { type: 'arrayBuffer' }),
-        new Promise<never>((_, nee) => setTimeout(() => nee(new Error(`opslag gaf geen antwoord op ${key}`)), 8000)),
-      ]);
+      const d = await binnenTijd(st.get(key, { type: 'arrayBuffer' }), 8000, () => { throw new Error(`opslag gaf geen antwoord op ${key}`); });
       return d ? Buffer.from(d) : null;
     },
     async set(key, data) { await (await store()).set(key, typeof data === 'string' ? data : new Uint8Array(data).buffer as ArrayBuffer); },
@@ -96,7 +93,7 @@ function blobs(): KV {
     // Een map opvragen kan bij Netlify blijven hangen als er niets in staat; na vier seconden gaan we uit van leeg.
     async list(prefix) {
       const werk = (async () => (await (await store()).list({ prefix })).blobs.map((b) => b.key))();
-      return Promise.race([werk, new Promise<string[]>((r) => setTimeout(() => { console.error(`[opslag] map ${prefix} gaf geen antwoord`); r([]); }, 4000))]);
+      return binnenTijd(werk, 4000, () => { console.error(`[opslag] map ${prefix} gaf geen antwoord`); return []; });
     },
   };
 }
@@ -105,6 +102,14 @@ function blobs(): KV {
 // zet Netlify niet NETLIFY maar wel NETLIFY_BLOBS_CONTEXT; STORE=blobs dwingt het af.
 export const opNetlify = () => !!(process.env.NETLIFY || process.env.NETLIFY_BLOBS_CONTEXT || (globalThis as { netlifyBlobsContext?: unknown }).netlifyBlobsContext);
 export const storeMode = () => (process.env.STORE === 'blobs' || (opNetlify() && process.env.STORE !== 'schijf') ? 'blobs' : 'schijf');
+// Wacht op `werk`, maar hooguit `ms` milliseconden. De wekker wordt altijd opgeruimd: een wekker die
+// blijft staan gaat op Netlify af bij een volgende aanroep en gaf daar valse foutmeldingen.
+export function binnenTijd<T>(werk: Promise<T>, ms: number, bijTeLaat: () => T): Promise<T> {
+  let wekker: ReturnType<typeof setTimeout> | undefined;
+  const laat = new Promise<T>((r, nee) => { wekker = setTimeout(() => { try { r(bijTeLaat()); } catch (e) { nee(e); } }, ms); });
+  return Promise.race([werk, laat]).finally(() => clearTimeout(wekker));
+}
+
 let _kv: KV | undefined;
 const kv = () => (_kv ??= storeMode() === 'blobs' ? blobs() : schijf);
 
@@ -123,7 +128,17 @@ export async function getOrder(id: string): Promise<Order | null> {
   const d = await kv().get(`orders/${id}.json`);
   try { return d ? JSON.parse(d.toString('utf8')) : null; } catch { return null; }
 }
-export const saveOrder = (order: Order) => kv().set(`orders/${order.id}.json`, JSON.stringify(order, null, 1));
+export async function saveOrder(order: Order) {
+  await kv().set(`orders/${order.id}.json`, JSON.stringify(order, null, 1));
+  // Zolang er platen gemaakt worden staat er een merkteken onder werk/. De klok kijkt alleen daarnaar
+  // en zet de site pas aan als er iets ligt; zonder werk kost de klok dan bijna niets.
+  if (order.status === 'generating') await kv().set(`werk/${order.id}`, String(Date.now()));
+  else await kv().del(`werk/${order.id}`).catch(() => {});
+}
+// Merktekens van eerdere dagen opruimen (de klok zet er één per dag).
+export async function ruimDagenOp(vandaag: string) {
+  for (const k of await kv().list('dag/')) if (k !== `dag/${vandaag}`) await kv().del(k).catch(() => {});
+}
 export const deleteOrder = async (id: string) => { if (ID.test(id)) await kv().del(`orders/${id}.json`); };
 
 export async function listAllOrders(): Promise<Order[]> {
