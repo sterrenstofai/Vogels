@@ -1,4 +1,4 @@
-// De klok. Draait elke vijf minuten, maar zet de site alleen aan als er iets te doen is:
+// De klok. Draait elk heel uur, maar zet de site alleen aan als er iets te doen is:
 // als er platen gemaakt worden (een merkteken onder werk/), of één keer per dag voor het opruimen,
 // het samenvatten van de tellers en het bijsturen van advertenties. Anders stopt hij meteen.
 // Een bestelling waarvan de klant de pagina open heeft, loopt ook zonder klok door.
@@ -20,4 +20,4 @@ export default async () => {
   return new Response(await res.text(), { status: res.status });
 };
 
-export const config = { schedule: '*/5 * * * *' };
+export const config = { schedule: '0 * * * *' };
